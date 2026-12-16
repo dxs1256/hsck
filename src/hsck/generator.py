@@ -1,7 +1,9 @@
 import json
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from hsck.html_template import HTML_TEMPLATE
 from hsck.logger import get_logger
 
 logger = get_logger(__name__)
@@ -41,7 +43,7 @@ class DistGenerator:
             for json_file in json_files:
                 try:
                     data = json.loads(json_file.read_text(encoding="utf-8"))
-                except Exception:
+                except (OSError, json.JSONDecodeError):
                     logger.warning(f"跳过无效文件 {json_file}")
                     continue
 
@@ -78,5 +80,16 @@ class DistGenerator:
         )
         (self.dist_dir / "all.txt").write_text(txt_content, encoding="utf-8")
         (self.dist_dir / "all.m3u").write_text(m3u_content, encoding="utf-8")
+        self._generate_html(all_data)
 
         logger.info(f"生成完成, 共 {len(all_data)} 条记录")
+
+    def _generate_html(self, all_data: list[dict[str, object]]):
+        """生成独立 HTML 视频站 all.html：数据内联，仅依赖 CDN 框架，可用 file:// 打开。"""
+        data_json = json.dumps(all_data, ensure_ascii=False).replace("<", "\\u003c")
+        # 固定使用北京时间（UTC+8），避免 CI 默认 UTC 导致显示国际时间
+        beijing_tz = timezone(timedelta(hours=8))
+        generated = datetime.now(beijing_tz).strftime("%Y-%m-%d %H:%M:%S") + " (UTC+8)"
+        html = HTML_TEMPLATE.replace("__APP_DATA__", data_json).replace("__GENERATED__", generated)
+        (self.dist_dir / "all.html").write_text(html, encoding="utf-8")
+        logger.info(f"已生成 all.html（内置 {len(all_data)} 条数据）")

@@ -3,7 +3,7 @@ import re
 import time
 from collections.abc import Iterator
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, cast
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -37,7 +37,7 @@ class VideoScraper:
         videos: list[VideoInfo] = []
 
         vodlist = soup.find("ul", class_="stui-vodlist")
-        if not vodlist:
+        if vodlist is None:
             return videos
 
         for li in vodlist.find_all("li"):
@@ -47,7 +47,7 @@ class VideoScraper:
                 href=re.compile(r"^/[^/]+/\d+-1-1\.html$"),
             )
 
-            if not thumb or not thumb.get("href") or not thumb.get("title"):
+            if thumb is None or thumb.get("href") is None or thumb.get("title") is None:
                 continue
 
             vod_id_match = re.search(r"/[^/]+/(\d+)-1-1\.html", str(thumb["href"]))
@@ -56,16 +56,16 @@ class VideoScraper:
             vod_id = int(vod_id_match.group(1))
 
             time_span = thumb.find("span", class_="pic-text text-right")
-            video_time = time_span.text.strip() if time_span else ""
+            video_time = time_span.text.strip() if time_span is not None else ""
 
             heart = 0
             eye = 0
             uptime = ""
 
             sub_p = li.find("p", class_="sub")
-            if sub_p:
+            if sub_p is not None:
                 heart_span = sub_p.find("span", class_="number pull-right")
-                if heart_span:
+                if heart_span is not None:
                     heart_match = re.search(r"(\d+)", heart_span.text)
                     if heart_match:
                         heart = int(heart_match.group(1))
@@ -73,11 +73,11 @@ class VideoScraper:
                 eye_span = None
                 eye_spans = sub_p.find_all("span", class_="pull-right")
                 for span in eye_spans:
-                    if span.find("i", class_="fa-eye"):
+                    if span.find("i", class_="fa-eye") is not None:
                         eye_span = span
                         break
 
-                if eye_span:
+                if eye_span is not None:
                     eye_match = re.search(r"(\d+)", eye_span.text)
                     if eye_match:
                         eye = int(eye_match.group(1))
@@ -117,8 +117,8 @@ class VideoScraper:
         try:
             data = json.loads(html)
             if data.get("ok") and "p" in data:
-                url = data["p"].get("url")
-                if url:
+                url = cast(str | None, data["p"].get("url"))
+                if bool(url):
                     return url.replace("\\/", "/")
         except json.JSONDecodeError:
             pass
@@ -148,12 +148,12 @@ class VideoScraper:
                         logger.debug(f"更新统计: {info['vod_id']} {info['title']}")
                     else:
                         logger.debug(f"跳过已存在: {info['vod_id']} {info['title']}")
-                except Exception:
+                except (OSError, json.JSONDecodeError):
                     pass
                 continue
 
             media_url = self._fetch_media_url(info["vod_id"])
-            if not media_url:
+            if not bool(media_url):
                 logger.warning(f"无法获取媒体地址: {info['vod_id']} {info['title']}")
                 continue
 

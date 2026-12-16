@@ -22,3 +22,7 @@ class DataStorage:
         data = dataclasses.asdict(item)
         cache_file.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         logger.info(f"保存: {item.vod_id} {item.title}")
+
+    def count_videos(self) -> int:
+        """统计 media 目录下已缓存的视频条目总数。"""
+        return sum(1 for _ in self.media_dir.rglob("*.json"))

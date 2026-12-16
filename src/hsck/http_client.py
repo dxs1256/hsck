@@ -22,11 +22,11 @@ class HttpClient:
     def get_html(self, url: str) -> str:
         try:
             response = self.get(url)
-            response.encoding = "utf-8"
-            return response.text
-        except Exception as e:
-            logger.error(f"获取 {url} 失败: {e}")
+        except httpx.HTTPError:
+            logger.exception("获取 %s 失败", url)
             return ""
+        response.encoding = "utf-8"
+        return response.text
 
     def head(self, url: str, allow_redirects: bool = False, **kwargs) -> httpx.Response:
         kwargs.setdefault("timeout", 30)

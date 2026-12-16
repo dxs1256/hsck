@@ -1,6 +1,8 @@
 import hashlib
 import re
 
+import httpx
+
 from hsck.http_client import HttpClient
 from hsck.logger import get_logger
 
@@ -37,13 +39,13 @@ class CaptchaSolver:
 
             logger.debug(f"请求验证 URL: {verify_url}")
             response = self.client.head(verify_url, headers={"Referer": f"{host}/"})
-
-            if response.cookies:
-                logger.info(f"获得新 Cookie: {dict(response.cookies)}")
-                return True
-
-            logger.error("验证失败, 未获得有效 Cookie")
+        except httpx.HTTPError:
+            logger.exception("解决验证码出错")
             return False
-        except Exception as e:
-            logger.error(f"解决验证码出错: {e}")
-            return False
+
+        if response.cookies:
+            logger.info(f"获得新 Cookie: {dict(response.cookies)}")
+            return True
+
+        logger.error("验证失败, 未获得有效 Cookie")
+        return False

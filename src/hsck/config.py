@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 
 class ConfigManager:
@@ -31,21 +31,21 @@ class ConfigManager:
         )
 
     def get_saved_host(self) -> str | None:
-        return self._load().get("host")
+        return cast(str | None, self._load().get("host"))
 
     def save_host(self, host: str):
         self._load()["host"] = host
         self.flush()
 
     def get_saved_vod_counts(self) -> dict[str, dict[str, int]]:
-        return self._load().get("vod_counts", {})
+        return cast(dict[str, dict[str, int]], self._load().get("vod_counts", {}))
 
     def save_vod_counts(self, counts: dict[str, dict[str, int]]):
         self._load()["vod_counts"] = counts
         self.flush()
 
     def get_saved_image_host(self) -> str | None:
-        return self._load().get("image_host")
+        return cast(str | None, self._load().get("image_host"))
 
     def save_image_host(self, host: str):
         self._load()["image_host"] = host
