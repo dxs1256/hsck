@@ -70,6 +70,29 @@ class HostChecker:
             self.current_host = host
             return True
 
+        # 「最新访问地址」临时落地页：按钮 href 指向当前有效主机
+        if "最新访问地址" in html or "点击访问临时地址" in html:
+            link = soup.find("a", class_="btn", href=True)
+            if link is None:
+                link = next(
+                    (
+                        a
+                        for a in soup.find_all("a", href=True)
+                        if re.search(r"点击访问|临时地址|最新访问", a.get_text())
+                    ),
+                    None,
+                )
+            if link is not None:
+                href = str(link["href"])
+                parsed_url = urlparse(href)
+                if parsed_url.scheme in ("http", "https") and parsed_url.netloc:
+                    target = f"{parsed_url.scheme}://{parsed_url.netloc}"
+                    logger.debug(f"检测到临时地址页，跳转至: {target}")
+                    return target
+                logger.debug(f"临时地址页链接格式不匹配: {href}")
+            else:
+                logger.debug("临时地址页未找到跳转链接")
+
         if "strU=" in html and soup.find(id="hao123") is not None:
             match = re.search(r'strU="(https?://[^"]+)"', html)
             if match and match.end() < len(html) and html[match.end()] == "+":
@@ -102,7 +125,16 @@ class HostChecker:
         self._last_reason = "响应内容不匹配（疑似验证码拦截 / 跳转失败 / 非目标站点）"
         return False
 
-    def _check_single_host(self, host: str) -> bool:
+    def _check_single_host(self, host: str, visited: set[str] | None = None) -> bool:
+        if visited is None:
+            visited = set()
+        normalized = host.rstrip("/")
+        if normalized in visited:
+            logger.debug(f"跳过重复主机: {host}")
+            self.check_details.append(f"主机 {host} 不可用：跳转形成循环")
+            return False
+        visited.add(normalized)
+
         logger.info(f"正在检查主机: {host}")
         html = self.client.get_html(host)
         result = self._extract_host_info(html, host)
@@ -112,7 +144,7 @@ class HostChecker:
             logger.info(f"找到有效主机: {host}")
             return True
         elif isinstance(result, str):
-            return self._check_single_host(result)
+            return self._check_single_host(result, visited)
         else:
             logger.debug(f"主机 {host} 响应内容:\n{html}")
             logger.error(f"主机 {host} 不可用")
